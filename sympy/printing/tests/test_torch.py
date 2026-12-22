@@ -18,7 +18,7 @@ from sympy.functions import \
 from sympy.testing.pytest import skip
 from sympy.external import import_module
 from sympy.matrices.expressions import \
-    Determinant, HadamardProduct, Inverse, Trace
+    Determinant, HadamardProduct, Inverse, MatPow, Trace
 from sympy.matrices import randMatrix
 from sympy.matrices import Identity, ZeroMatrix, OneMatrix
 from sympy import conjugate, I
@@ -266,7 +266,7 @@ def test_torch_matrix():
     _compare_torch_matrix((M, N), expr)
 
     expr = M ** 3
-    assert torch_code(expr) == "torch.mm(torch.mm(M, M), M)"
+    assert torch_code(expr) == "torch.linalg.matrix_power(M, 3)"
     _compare_torch_matrix((M,), expr)
 
     expr = M * N * P * Q
@@ -295,6 +295,36 @@ def test_torch_matrix():
     result = f(eye_tensor)
     expected = torch.linalg.inv(eye_tensor)
     assert torch.allclose(result, expected)
+
+
+def test_torch_matrix_power():
+    n = symbols("n", integer=True)
+    assert torch_code(MatPow(M, 0)) == "torch.linalg.matrix_power(M, 0)"
+    assert torch_code(MatPow(M, -2)) == "torch.linalg.matrix_power(M, -2)"
+    assert torch_code(MatPow(M, n)) == "torch.linalg.matrix_power(M, n)"
+
+    if not torch:
+        skip("PyTorch not installed")
+
+    A = Matrix([[2, 1, 0], [0, 1, 0], [1, 0, 1]])
+    tensor = torch.tensor(A.tolist(), dtype=torch.float64)
+    f = lambdify((M, n), MatPow(M, n), "torch")
+    for i in (-2, -1, 0, 1, 3):
+        expected = torch.tensor((A**i).tolist(), dtype=torch.float64)
+        assert torch.allclose(f(tensor, i), expected)
+
+
+def test_torch_transpose():
+    R = MatrixSymbol("R", 2, 3)
+    assert torch_code(M.T) == "M.permute(1, 0)"
+    assert torch_code(R.T) == "R.permute(1, 0)"
+
+    if not torch:
+        skip("PyTorch not installed")
+
+    _compare_torch_matrix((M,), M.T)
+    _compare_torch_matrix((R,), R.T)
+    _compare_torch_matrix((M, N), (M + N).T)
 
 
 def test_torch_array_operations():

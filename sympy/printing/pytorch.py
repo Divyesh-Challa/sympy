@@ -122,16 +122,7 @@ class TorchPrinter(ArrayPrinter, AbstractPythonCodePrinter):
                                self._print(expr.args[0]))
 
     def _print_Transpose(self, expr):
-        if expr.arg.is_Matrix and expr.arg.shape[0] == expr.arg.shape[1]:
-            # For square matrices, we can use the .t() method
-            return "{}({}).t()".format("torch.transpose", self._print(expr.arg))
-        else:
-            # For non-square matrices or more general cases
-            # transpose first and second dimensions (typical matrix transpose)
-            return "{}.permute({})".format(
-                self._print(expr.arg),
-                ", ".join([str(i) for i in range(len(expr.arg.shape))])[::-1]
-            )
+        return "{}.permute(1, 0)".format(self._print(expr.arg))
 
     def _print_PermuteDims(self, expr):
         return "%s.permute(%s)" % (
@@ -219,7 +210,9 @@ class TorchPrinter(ArrayPrinter, AbstractPythonCodePrinter):
             return self._expand_fold_binary_op("torch.matmul", mat_args)
 
     def _print_MatPow(self, expr):
-        return self._expand_fold_binary_op("torch.mm", [expr.base]*expr.exp)
+        return "{}({}, {})".format(
+            self._module_format("torch.linalg.matrix_power"),
+            self._print(expr.base), self._print(expr.exp))
 
     def _print_MatrixBase(self, expr):
         data = "[" + ", ".join(["[" + ", ".join([self._print(j) for j in i]) + "]" for i in expr.tolist()]) + "]"
