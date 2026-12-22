@@ -362,7 +362,7 @@ def _replace(reps):
         return lambda x: x
     D = lambda match: reps[match.group(0)]
     pattern = _re.compile("|".join(
-        [_re.escape(k) for k, v in reps.items()]), _re.MULTILINE)
+        _re.escape(k) for k in sorted(reps, key=len, reverse=True)), _re.MULTILINE)
     return lambda string: pattern.sub(D, string)
 
 
